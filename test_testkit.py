@@ -21,17 +21,28 @@ class TestKit(unittest.TestCase):
 
     def test_demo(self):
         output = self.invoke("--demo")
-        self.assertIn("Run 2: FAIL (exit 1)", output)
-        self.assertIn("MIXED: 2/3 passed", output)
+        self.assertEqual(
+            output.splitlines(),
+            [
+                "Run 1: PASS (exit 0)",
+                "Run 2: FAIL (exit 1)",
+                "Run 3: PASS (exit 0)",
+                "MIXED: 2/3 passed",
+            ],
+        )
 
     def test_success(self):
         output = self.invoke("--runs", "2", "--", sys.executable, "-c", "print('hello')")
         self.assertEqual(output.count("hello"), 2)
+        self.assertRegex(output, r"(?m)^Run 1: PASS \(exit 0\) in \d+\.\d{2}s$")
+        self.assertRegex(output, r"(?m)^Run 2: PASS \(exit 0\) in \d+\.\d{2}s$")
         self.assertIn("ALL PASS: 2/2 passed", output)
 
     def test_failure_preserves_exit_code_in_report(self):
         output = self.invoke("--", sys.executable, "-c", "raise SystemExit(7)", expected=1)
         self.assertEqual(output.count("FAIL (exit 7)"), 3)
+        for run in (1, 2, 3):
+            self.assertRegex(output, rf"(?m)^Run {run}: FAIL \(exit 7\) in \d+\.\d{{2}}s$")
         self.assertIn("ALL FAIL: 0/3 passed", output)
 
     def test_recovers_after_failure_but_returns_nonzero(self):
