@@ -36,6 +36,8 @@ python3 testkit.py --runs 2 --rattle-dir /path/to/checkout/rattle \
 
 Each run uses `bazel test --nocache_test_results`. Bazel can reuse build artifacts, but must execute the test again. Without `--rattle-dir`, Bazel runs in the current directory. The CLI does not silently switch projects based on `RATTLE_DIR`. That variable configures the integration test below.
 
+For real commands, Testkit prints a heading before each launch and the elapsed time after it finishes. For example, `Starting run 1/2` appears before the command's output and `Run 1: PASS (exit 0) in 0.42s` follows it. Timings cover each command separately and appear only in the terminal. Demo output and JSON fields stay the same.
+
 ### Share a failure report
 
 Add `--json-report FILE` before the command separator to any run. Pick a new file in an existing directory. Relative paths use the folder where you started Testkit. A completed run saves its summary even if a test failed. For example, a command that failed on the second attempt could produce:
@@ -76,7 +78,7 @@ Real commands return status 0 for all passes, 1 for any failures, and 2 for inva
 
 ## Test the toolkit
 
-From the Testkit repository root, run `python3 -m unittest -v`. Thirteen checks run without Bazel, including a real subprocess that fails only on its second run. Argument and workspace checks alone do not demonstrate live compatibility.
+From the Testkit repository root, run `python3 -m unittest -v`. Fourteen checks run without Bazel, including a real subprocess that fails only on its second run. Argument and workspace checks alone do not demonstrate live compatibility.
 
 The live check runs the upstream stack test twice with cached test results disabled. It is skipped unless you set `RATTLE_DIR`. On a prepared Linux machine, follow the [upstream build instructions](https://github.com/anthropics/rattle/blob/main/rattle/README.md) first. Point the variable at the inner `rattle/` folder containing `tests/runner/stack/BUILD.bazel`.
 

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 
 def main():
@@ -42,23 +43,31 @@ def main():
     statuses = []
     passed = 0
     for i in range(args.runs):
-        if not args.demo:
+        elapsed = None
+        if args.demo:
+            status = i % 2
+        else:
             print(f"Starting run {i + 1}/{args.runs}", flush=True)
-        try:
-            status = i % 2 if args.demo else subprocess.run(cmd, cwd=args.rattle_dir).returncode
-        except FileNotFoundError as exc:
-            if target is not None:
-                print("Cannot start Bazel. Check the workspace and install Bazelisk as bazel on PATH.", file=sys.stderr)
-            else:
+            start = time.monotonic()
+            try:
+                status = subprocess.run(cmd, cwd=args.rattle_dir).returncode
+            except FileNotFoundError as exc:
+                if target is not None:
+                    print("Cannot start Bazel. Check the workspace and install Bazelisk as bazel on PATH.", file=sys.stderr)
+                else:
+                    print(f"Cannot start command: {exc}", file=sys.stderr)
+                return 2
+            except OSError as exc:
                 print(f"Cannot start command: {exc}", file=sys.stderr)
-            return 2
-        except OSError as exc:
-            print(f"Cannot start command: {exc}", file=sys.stderr)
-            return 2
+                return 2
+            elapsed = time.monotonic() - start
         passed += status == 0
         if args.json_report:
             statuses.append({"run": i + 1, "exit_code": status})
-        print(f"Run {i+1}: {'PASS' if status == 0 else 'FAIL'} (exit {status})", flush=True)
+        result = f"Run {i+1}: {'PASS' if status == 0 else 'FAIL'} (exit {status})"
+        if elapsed is not None:
+            result = f"{result} in {elapsed:.2f}s"
+        print(result, flush=True)
 
     label = "ALL PASS" if passed == args.runs else "ALL FAIL" if not passed else "MIXED"
     print(f"{label}: {passed}/{args.runs} passed")
