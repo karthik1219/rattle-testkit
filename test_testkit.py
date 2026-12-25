@@ -77,6 +77,42 @@ raise SystemExit(int(n == 1))
             output = self.invoke("--", str(Path(folder) / "absent"), expected=2)
         self.assertIn("Cannot start command", output)
 
+    def test_fail_fast_first_failure(self):
+        output = self.invoke("--runs", "5", "--fail-fast", "--", sys.executable, "-c",
+                             "raise SystemExit(7)", expected=1)
+        self.assertNotIn("Starting run 2", output)
+        self.assertIn("Stopped after 1 of 5 requested runs.", output)
+        self.assertTrue(output.rstrip().endswith("ALL FAIL: 0/1 passed"))
+
+    def test_fail_fast_timed_report(self):
+        with tempfile.TemporaryDirectory() as folder:
+            program = ("from pathlib import Path; p = Path('counter'); "
+                       "n = int(p.read_text()) if p.exists() else 0; "
+                       "p.write_text(str(n + 1)); raise SystemExit(7 if n else 0)")
+            output = self.invoke("--fail-fast", "--json-report", "result.json",
+                                 "--include-timings", "--", sys.executable, "-c", program,
+                                 cwd=folder, expected=1)
+            self.assertEqual((Path(folder) / "counter").read_text(), "2")
+            self.assertTrue(output.rstrip().endswith("MIXED: 1/2 passed"))
+            data = json.loads((Path(folder) / "result.json").read_text())
+            self.assertEqual((data["requested_runs"], data["passed"], data["failed"]), (3, 1, 1))
+            self.assertEqual([r["exit_code"] for r in data["runs"]], [0, 7])
+            for run in data["runs"]:
+                self.assertEqual(set(run), {"run", "exit_code", "seconds"})
+                self.assertGreaterEqual(run["seconds"], 0)
+
+    def test_fail_fast_all_pass(self):
+        output = self.invoke("--fail-fast", "--", sys.executable, "-c", "pass")
+        self.assertNotIn("Stopped", output)
+        self.assertTrue(output.rstrip().endswith("ALL PASS: 3/3 passed"))
+
+    def test_real_run_options_require_valid_inputs(self):
+        for args in [("--demo", "--fail-fast"),
+                     ("--demo", "--include-timings", "--json-report", "out.json"),
+                     ("--include-timings", "--", sys.executable, "-c", "pass")]:
+            with self.subTest(args=args):
+                self.assertIn("error:", self.invoke(*args, expected=2))
+
     def test_invalid_arguments(self):
         for args in [(), ("--runs", "1", "--demo"), ("--demo", "--", sys.executable),
                      ("--runs", "abc", "--demo"), ("--",)]:

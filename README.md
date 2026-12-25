@@ -36,7 +36,19 @@ python3 testkit.py --runs 2 --rattle-dir /path/to/checkout/rattle \
 
 Each run uses `bazel test --nocache_test_results`. Bazel can reuse build artifacts, but must execute the test again. Without `--rattle-dir`, Bazel runs in the current directory. The CLI does not silently switch projects based on `RATTLE_DIR`. That variable configures the integration test below.
 
-For real commands, Testkit prints a heading before each launch and the elapsed time after it finishes. For example, `Starting run 1/2` appears before the command's output and `Run 1: PASS (exit 0) in 0.42s` follows it. Timings cover each command separately and appear only in the terminal. Demo output and JSON fields stay the same.
+For real commands, Testkit prints a heading before each launch and the elapsed time after it finishes. For example, `Starting run 1/2` appears before the command's output and `Run 1: PASS (exit 0) in 0.42s` follows it. The duration includes the entire command, including any build work.
+
+### Stop on a failure and save timings
+
+If the next run could overwrite evidence, stop as soon as the command fails.
+
+```sh
+python3 testkit.py --runs 10 --fail-fast --include-timings --json-report investigation.json \
+  --rattle-dir /path/to/checkout/rattle --rattle-target //tests/runner/stack:stack_test
+```
+
+- `--fail-fast` exits 1 after the first failed attempt. If the second attempt fails after one pass, the summary is `MIXED: 1/2 passed`. The report records `requested_runs: 10` and only the two completed attempts. Omit this flag to see whether later runs recover.
+- `--include-timings` requires `--json-report` and adds `seconds` to each attempt, including failures. Both options work with custom commands too. Neither applies to the demo.
 
 ### Share a failure report
 
@@ -58,6 +70,16 @@ Add `--json-report FILE` before the command separator to any run. Pick a new fil
 
 The report omits commands, paths, environment variables and program output. Terminal logs may still contain sensitive information. Review them before sharing. A report error returns status 2. A command that cannot start produces no report. Demo reports carry `"demo": true`.
 
+### Compare two reports
+
+Run the same test before and after a change with different report filenames, then compare the observed failure rates.
+
+```sh
+python3 compare_reports.py before.json after.json
+```
+
+One failure in ten attempts is a higher rate than one in twenty. The command exits 1 for a higher rate in the second report, 0 for equal or lower and 2 for unreadable, invalid or demo reports. A higher observed rate is a reason to investigate. Small samples and stopping early can distort the comparison. Use the same test and conditions, preferably without `--fail-fast`. Reports omit command identity, so the tool cannot check that for you.
+
 ### Run the equivalent command manually
 
 Once you have [Rattle’s Bazel setup](https://github.com/anthropics/rattle/blob/main/rattle/README.md), open the upstream checkout’s `rattle/` directory and replace the script path below with your local path.
@@ -78,7 +100,7 @@ Real commands return status 0 for all passes, 1 for any failures, and 2 for inva
 
 ## Test the toolkit
 
-From the Testkit repository root, run `python3 -m unittest -v`. Fourteen checks run without Bazel, including a real subprocess that fails only on its second run. Argument and workspace checks alone do not demonstrate live compatibility.
+From the Testkit repository root, run `python3 -m unittest -v`. Twenty-four checks run without Bazel, including a real subprocess that fails only on its second run. Argument and workspace checks alone do not demonstrate live compatibility.
 
 The live check runs the upstream stack test twice with cached test results disabled. It is skipped unless you set `RATTLE_DIR`. On a prepared Linux machine, follow the [upstream build instructions](https://github.com/anthropics/rattle/blob/main/rattle/README.md) first. Point the variable at the inner `rattle/` folder containing `tests/runner/stack/BUILD.bazel`.
 
@@ -88,9 +110,15 @@ RATTLE_DIR=/path/to/checkout/rattle python3 -m unittest -v test_testkit.TestKit.
 
 With the variable set, a missing target, missing Bazel, or a failed run fails the check. A skipped check leaves Rattle compatibility unverified.
 
+For release verification, run the whole suite with the strict check below. It exits 2 for missing or invalid workspace configuration and 1 if the live test is absent or any test skips, fails or errors.
+
+```sh
+RATTLE_DIR=/path/to/checkout/rattle python3 verify_live.py
+```
+
 ### Verified on Ubuntu under WSL2
 
-The expanded suite passed **14 tests with zero skips** on 2026-12-25. Separately, the shortcut above ran the real stack target twice from outside the workspace and saved two zero exit codes in a JSON report.
+The strict release check passed **25 tests with zero skips** on 2026-12-25. Two additional uncached runs produced a standard report and another two produced a timed report. Both reports recorded zero failures.
 
 #### Original eight-test baseline
 
