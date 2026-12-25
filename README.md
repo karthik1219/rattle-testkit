@@ -27,6 +27,37 @@ The demo simulates a failure on the second run. If you only saw the last run, yo
 
 ## Run a real Rattle test
 
+From the Testkit folder, point to a trusted, built Rattle workspace and name a Bazel test target. Replace the example path with the inner directory containing `MODULE.bazel`.
+
+```sh
+python3 testkit.py --runs 2 --rattle-dir /path/to/checkout/rattle \
+  --rattle-target //tests/runner/stack:stack_test --json-report stack.json
+```
+
+Each run uses `bazel test --nocache_test_results`. Bazel can reuse build artifacts, but must execute the test again. Without `--rattle-dir`, Bazel runs in the current directory. The CLI does not silently switch projects based on `RATTLE_DIR`. That variable configures the integration test below.
+
+### Share a failure report
+
+Add `--json-report FILE` before the command separator to any run. Pick a new file in an existing directory. Relative paths use the folder where you started Testkit. A completed run saves its summary even if a test failed. For example, a command that failed on the second attempt could produce:
+
+```json
+{
+  "demo": false,
+  "result": "MIXED",
+  "passed": 2,
+  "failed": 1,
+  "runs": [
+    {"run": 1, "exit_code": 0},
+    {"run": 2, "exit_code": 7},
+    {"run": 3, "exit_code": 0}
+  ]
+}
+```
+
+The report omits commands, paths, environment variables and program output. Terminal logs may still contain sensitive information. Review them before sharing. A report error returns status 2. A command that cannot start produces no report. Demo reports carry `"demo": true`.
+
+### Run the equivalent command manually
+
 Once you have [Rattle’s Bazel setup](https://github.com/anthropics/rattle/blob/main/rattle/README.md), open the upstream checkout’s `rattle/` directory and replace the script path below with your local path.
 
 ```sh
@@ -45,9 +76,9 @@ Real commands return status 0 for all passes, 1 for any failures, and 2 for inva
 
 ## Test the toolkit
 
-From the Testkit repository root, run `python3 -m unittest -v`. Seven checks exercise the command line, including a real subprocess that fails only on its second run. The Bazel argument check uses Python to inspect the arguments. It does not launch Bazel.
+From the Testkit repository root, run `python3 -m unittest -v`. Thirteen checks run without Bazel, including a real subprocess that fails only on its second run. Argument and workspace checks alone do not demonstrate live compatibility.
 
-The eighth check runs the upstream stack test twice with cached test results disabled. It is skipped unless you set `RATTLE_DIR`. On a prepared Linux machine, follow the [upstream build instructions](https://github.com/anthropics/rattle/blob/main/rattle/README.md) first. Point the variable at the inner `rattle/` folder containing `tests/runner/stack/BUILD.bazel`.
+The live check runs the upstream stack test twice with cached test results disabled. It is skipped unless you set `RATTLE_DIR`. On a prepared Linux machine, follow the [upstream build instructions](https://github.com/anthropics/rattle/blob/main/rattle/README.md) first. Point the variable at the inner `rattle/` folder containing `tests/runner/stack/BUILD.bazel`.
 
 ```sh
 RATTLE_DIR=/path/to/checkout/rattle python3 -m unittest -v test_testkit.TestKit.test_live_rattle_stack
@@ -56,6 +87,10 @@ RATTLE_DIR=/path/to/checkout/rattle python3 -m unittest -v test_testkit.TestKit.
 With the variable set, a missing target, missing Bazel, or a failed run fails the check. A skipped check leaves Rattle compatibility unverified.
 
 ### Verified on Ubuntu under WSL2
+
+The expanded suite passed **14 tests with zero skips** on 2026-12-25. Separately, the shortcut above ran the real stack target twice from outside the workspace and saved two zero exit codes in a JSON report.
+
+#### Original eight-test baseline
 
 On 2026-12-25 all **8 tests passed with 0 failures and 0 skips** in
 3,513.926 seconds. The live check ran the real stack target twice with
@@ -160,6 +195,6 @@ sudo swapoff "$swapfile" && sudo rm -- "$swapfile"
 trap - EXIT
 ```
 
-Check that all eight lines end in `ok`, including `test_live_rattle_stack`.
+The pinned Testkit checkout reproduces the original eight-test baseline. To run the expanded suite instead, omit the Testkit checkout line and keep the Rattle revision pinned. Confirm every test including `test_live_rattle_stack` ends in `ok` with no skips.
 The final stack log is under
 `$RATTLE_DIR/bazel-testlogs/tests/runner/stack/stack_test/test.log`.

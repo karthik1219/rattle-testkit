@@ -1,10 +1,14 @@
 """End-to-end checks for the command line. Run python3 -m unittest -v."""
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import call, patch
+
+import testkit
 
 
 SCRIPT = Path(__file__).resolve().with_name("testkit.py")
@@ -57,6 +61,71 @@ raise SystemExit(int(n == 1))
                      ("--runs", "abc", "--demo"), ("--",)]:
             with self.subTest(args=args):
                 self.assertIn("error:", self.invoke(*args, expected=2))
+
+    def test_rattle_target(self):
+        target = "//tests/runner/stack:stack_test"
+        command = ["bazel", "test", "--nocache_test_results", target]
+        results = [subprocess.CompletedProcess(command, code) for code in (0, 7, 0)]
+        with patch.object(sys, "argv", ["testkit.py", "--rattle-target", target]), \
+                patch.object(subprocess, "run", side_effect=results) as run, \
+                patch("builtins.print") as report:
+            self.assertEqual(testkit.main(), 1)
+        self.assertEqual(run.call_args_list, [call(command, cwd=None)] * 3)
+        report.assert_called_with("MIXED: 2/3 passed")
+
+    def test_invalid_rattle_target(self):
+        for args in [(), (" ",), ("--demo", "//a:b"), ("//a:b", "--demo"),
+                     ("//a:b", "--", "other"), ("//a:b", "--runs", "1")]:
+            with self.subTest(args=args):
+                self.assertIn("error:", self.invoke("--rattle-target", *args, expected=2))
+        self.assertIn("error:", self.invoke("--rattle-target=--cache_test_results", expected=2))
+
+    def test_workspace_selection(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "MODULE.bazel").touch()
+            argv = ["testkit.py", "--rattle-target", "//a:b", "--rattle-dir", folder, "--runs", "2"]
+            with patch.object(sys, "argv", argv), patch.object(subprocess, "run") as run, \
+                    patch("builtins.print"):
+                run.return_value.returncode = 0
+                self.assertEqual(testkit.main(), 0)
+            command = ["bazel", "test", "--nocache_test_results", "//a:b"]
+            self.assertEqual(run.call_args_list, [call(command, cwd=root)] * 2)
+
+    def test_workspace_errors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for args in [("--demo",), ("--rattle-target", "//a:b")]:
+                self.assertIn("error:", self.invoke("--rattle-dir", folder, *args, expected=2))
+        with patch.object(sys, "argv", ["testkit.py", "--rattle-target", "//a:b"]), \
+                patch.object(subprocess, "run", side_effect=FileNotFoundError), \
+                patch("builtins.print") as report:
+            self.assertEqual(testkit.main(), 2)
+            self.assertIn("Bazelisk", report.call_args[0][0])
+
+    def test_private_mixed_report(self):
+        with tempfile.TemporaryDirectory() as folder:
+            program = ("from pathlib import Path; p = Path('counter'); "
+                       "i = int(p.read_text()) if p.exists() else 0; "
+                       "p.write_text(str(i + 1)); print('private output'); "
+                       "raise SystemExit(7 if i == 1 else 0)")
+            output = self.invoke("--json-report", "results.json", "--", sys.executable,
+                                 "-c", program, "private argument", cwd=folder, expected=1)
+            self.assertIn("private output", output)
+            data = json.loads((Path(folder) / "results.json").read_text())
+            self.assertEqual(data, {"demo": False, "passed": 2, "failed": 1, "result": "MIXED",
+                                    "runs": [{"run": 1, "exit_code": 0}, {"run": 2, "exit_code": 7},
+                                             {"run": 3, "exit_code": 0}]})
+
+    def test_demo_report_and_overwrite_protection(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "demo.json"
+            self.invoke("--demo", "--json-report", str(report))
+            before = report.read_bytes()
+            self.assertTrue(json.loads(before)["demo"])
+            self.invoke("--json-report", str(report), "--", sys.executable, "-c",
+                        "open('unexpected', 'w').close()", cwd=folder, expected=2)
+            self.assertEqual(report.read_bytes(), before)
+            self.assertFalse((Path(folder) / "unexpected").exists())
 
     def test_forward_bazel_arguments_unchanged(self):
         # Check argument forwarding independently of the optional live build.
