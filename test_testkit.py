@@ -33,6 +33,16 @@ class TestKit(unittest.TestCase):
         self.assertEqual(output.count("hello"), 2)
         self.assertIn("ALL PASS: 2/2 passed", output)
 
+    def test_heading_prints_before_each_run(self):
+        output = self.invoke("--runs", "2", "--", sys.executable, "-c", "print('marker')")
+        self.assertEqual(output.count("Starting run 1/2"), 1)
+        self.assertEqual(output.count("Starting run 2/2"), 1)
+        self.assertLess(output.index("Starting run 1/2"), output.index("marker"))
+        self.assertLess(output.index("marker"), output.index("Run 1: PASS"))
+        self.assertLess(output.index("Run 1: PASS"), output.index("Starting run 2/2"))
+        self.assertLess(output.index("Starting run 2/2"), output.rindex("marker"))
+        self.assertLess(output.rindex("marker"), output.index("Run 2: PASS"))
+
     def test_failure_preserves_exit_code_in_report(self):
         output = self.invoke("--", sys.executable, "-c", "raise SystemExit(7)", expected=1)
         self.assertEqual(output.count("FAIL (exit 7)"), 3)
