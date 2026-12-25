@@ -63,6 +63,42 @@ test-result caching disabled. The final Bazel log recorded 4 passing
 stack tests. The compiler bootstrap reported identical Stage 4 and 5
 binaries. This result covers the two revisions pinned below.
 
+<details>
+<summary>View the test output from 2026-12-25 · 8 passed, 0 skipped</summary>
+
+**Testkit suite** · [Testkit source](https://github.com/karthik1219/rattle-testkit/tree/84f7fbf8e31186921682b1bebc4f3621af04a116) · [Rattle source](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
+
+```text
+test_demo (test_testkit.TestKit.test_demo) ... ok
+test_failure_preserves_exit_code_in_report (test_testkit.TestKit.test_failure_preserves_exit_code_in_report) ... ok
+test_forward_bazel_arguments_unchanged (test_testkit.TestKit.test_forward_bazel_arguments_unchanged) ... ok
+test_invalid_arguments (test_testkit.TestKit.test_invalid_arguments) ... ok
+test_live_rattle_stack (test_testkit.TestKit.test_live_rattle_stack) ... ok
+test_missing_executable (test_testkit.TestKit.test_missing_executable) ... ok
+test_recovers_after_failure_but_returns_nonzero (test_testkit.TestKit.test_recovers_after_failure_but_returns_nonzero) ... ok
+test_success (test_testkit.TestKit.test_success) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 3513.926s
+
+OK
+```
+
+**Rattle stack test** · Bazel output from the second of two uncached runs.
+These four checks ran inside the live integration test.
+
+```text
+Executing tests from //tests/runner/stack:stack_test
+-----------------------------------------------------------------------------
+ok      stack::joins_threads
+ok      stack::tests::starts_empty
+ok      stack::tests::reads_private_fields
+ok      stack::tests::nested::calls_both_impls_through_dyn
+4 passed, 0 failed
+```
+
+</details>
+
 The initial Windows run failed to launch Bazel. The first Linux build
 stalled while compiling AnTT with the default release settings. The
 successful retry used the Cargo and Bazel settings below, Python 3.14.4,
