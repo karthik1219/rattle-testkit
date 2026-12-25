@@ -19,6 +19,8 @@ def main():
                         help="Bazel workspace for --rattle-target (defaults to current directory)")
     parser.add_argument("--json-report", type=Path, metavar="FILE",
                         help="save exit statuses to a new file without command or output")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="print the workspace, target, runs and cache setting without running or writing")
     parser.add_argument("--include-timings", action="store_true",
                         help="include elapsed seconds for each real run in --json-report")
     parser.add_argument("command", nargs=argparse.REMAINDER)
@@ -47,6 +49,24 @@ def main():
     if args.json_report and (args.json_report.exists() or args.json_report.is_symlink()
                              or not args.json_report.parent.is_dir()):
         parser.error("--json-report needs a new file in an existing directory")
+
+    if args.dry_run:
+        print("Dry run: no command is started and no report is written.")
+        if target is not None:
+            workspace = args.rattle_dir if args.rattle_dir is not None else Path.cwd()
+            print(f"Rattle workspace: {workspace}")
+            print(f"Target: {target}")
+            print(f"Runs: {args.runs}")
+            print("Cache: disabled (--nocache_test_results)")
+        elif args.demo:
+            print("Mode: demo")
+            print(f"Runs: {args.runs}")
+        else:
+            print("Command: custom command (arguments not shown)")
+            print(f"Runs: {args.runs}")
+        if args.json_report:
+            print(f"Report: {args.json_report} (not written)")
+        return 0
 
     statuses = []
     passed = 0

@@ -38,6 +38,17 @@ Each run uses `bazel test --nocache_test_results`. Bazel can reuse build artifac
 
 For real commands, Testkit prints a heading before each launch and the elapsed time after it finishes. For example, `Starting run 1/2` appears before the command's output and `Run 1: PASS (exit 0) in 0.42s` follows it. The duration includes the entire command, including any build work.
 
+### Preview the plan first
+
+Add `--dry-run` to see which workspace, target, run count and cache setting Testkit would use, without starting Bazel, running the command or writing a report:
+
+```sh
+python3 testkit.py --dry-run --runs 2 --rattle-dir /path/to/checkout/rattle \
+  --rattle-target //tests/runner/stack:stack_test --json-report stack.json
+```
+
+Command arguments are not echoed: a custom command is shown only as `Command: custom command (arguments not shown)`. Invalid options still fail with status 2 before anything is printed.
+
 ### Stop on a failure and save timings
 
 If the next run could overwrite evidence, stop as soon as the command fails.
