@@ -137,6 +137,40 @@ raise SystemExit(int(n == 1))
                 self.assertIn("error:", self.invoke("--rattle-target", *args, expected=2))
         self.assertIn("error:", self.invoke("--rattle-target=--cache_test_results", expected=2))
 
+    def test_dry_run_shows_the_plan_without_starting_or_writing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "MODULE.bazel").touch()
+            marker = root / "started"
+            bazel = root / "bazel"
+            bazel.write_text(f"#!{sys.executable}\nfrom pathlib import Path\nPath({str(marker)!r}).touch()\n")
+            bazel.chmod(0o755)
+            report = root / "report.json"
+            env = os.environ.copy()
+            env["PATH"] = str(root) + os.pathsep + env.get("PATH", "")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "--dry-run", "--runs", "2", "--rattle-dir", folder,
+                 "--rattle-target", "//tests/runner/stack:stack_test", "--json-report", str(report)],
+                capture_output=True, text=True, timeout=30, env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn(f"Rattle workspace: {folder}", result.stdout)
+            self.assertIn("Target: //tests/runner/stack:stack_test", result.stdout)
+            self.assertIn("Runs: 2", result.stdout)
+            self.assertIn("--nocache_test_results", result.stdout)
+            self.assertFalse(marker.exists())
+            self.assertFalse(report.exists())
+
+    def test_dry_run_hides_custom_command_arguments(self):
+        output = self.invoke("--dry-run", "--runs", "2", "--", sys.executable, "-c", "print('SECRET_TOKEN')")
+        self.assertIn("Runs: 2", output)
+        self.assertNotIn("SECRET_TOKEN", output)
+        self.assertNotIn("Run 1:", output)
+
+    def test_dry_run_still_validates_the_plan(self):
+        self.assertIn("error:", self.invoke("--dry-run", "--runs", "1", "--demo", expected=2))
+        self.assertIn("error:", self.invoke("--dry-run", "--rattle-target", "--bad", expected=2))
+
     def test_workspace_selection(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
