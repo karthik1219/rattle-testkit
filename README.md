@@ -42,3 +42,15 @@ The flag disables Bazel’s test result cache so each run executes the test. Use
 | ALL FAIL | Every run failed. Check the command and setup as well as the test. |
 
 Real commands return status 0 for all passes, 1 for any failures, and 2 for invalid arguments or a command that could not start. The simulated demo exits successfully.
+
+## Test the toolkit
+
+From the Testkit repository root, run `python3 -m unittest -v`. Seven checks exercise the command line, including a real subprocess that fails only on its second run. The Bazel argument check uses Python to inspect the arguments. It does not launch Bazel.
+
+The eighth check runs the upstream stack test twice with cached test results disabled. It is skipped unless you set `RATTLE_DIR`. On a prepared Linux machine, follow the [upstream build instructions](https://github.com/anthropics/rattle/blob/main/rattle/README.md) first. Point the variable at the inner `rattle/` folder containing `tests/runner/stack/BUILD.bazel`.
+
+```sh
+RATTLE_DIR=/path/to/checkout/rattle python3 -m unittest -v test_testkit.TestKit.test_live_rattle_stack
+```
+
+With the variable set, a missing target, missing Bazel, or a failed run fails the check. A skipped check leaves Rattle compatibility unverified.
