@@ -54,3 +54,76 @@ RATTLE_DIR=/path/to/checkout/rattle python3 -m unittest -v test_testkit.TestKit.
 ```
 
 With the variable set, a missing target, missing Bazel, or a failed run fails the check. A skipped check leaves Rattle compatibility unverified.
+
+### Verified on Ubuntu under WSL2
+
+On 2026-12-25 all **8 tests passed with 0 failures and 0 skips** in
+3,513.926 seconds. The live check ran the real stack target twice with
+test-result caching disabled. The final Bazel log recorded 4 passing
+stack tests. The compiler bootstrap reported identical Stage 4 and 5
+binaries. This result covers the two revisions pinned below.
+
+The initial Windows run failed to launch Bazel. The first Linux build
+stalled while compiling AnTT with the default release settings. The
+successful retry used the Cargo and Bazel settings below, Python 3.14.4,
+GCC 15.2 and Bazel 9.3.1. No test changes were needed.
+
+### Reproduce the source build and suite
+
+Use x86-64 Ubuntu with AVX2 and a fresh Linux account. On Windows,
+run the commands inside WSL2 under the Linux home directory because
+Windows cannot check out AnTT's `con.rs` file. This laptop had 2.8 GiB
+of RAM available to WSL and used an extra 30 GiB of temporary swap.
+Allow space for both swap and build artifacts. The live check has a
+one-hour timeout, so slower systems may time out.
+
+```bash
+set -eo pipefail
+sudo apt-get update
+sudo apt-get install -y build-essential git python3 curl ca-certificates unzip
+curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+source "$HOME/.cargo/env"
+curl -fL https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-amd64 -o /tmp/bazelisk
+sudo install /tmp/bazelisk /usr/local/bin/bazel
+mkdir -p ~/rattle-check
+cd ~/rattle-check
+git clone https://github.com/karthik1219/rattle-testkit.git
+git clone https://github.com/anthropics/rattle.git
+git -C rattle-testkit checkout 84f7fbf8e31186921682b1bebc4f3621af04a116
+git -C rattle checkout 3237c1496bb7566637d2bacf51c67d8c984d4e56
+export RATTLE_DIR="$PWD/rattle/rattle"
+export JOBS=1 CARGO_BUILD_JOBS=1 RAYON_NUM_THREADS=1
+cd "$RATTLE_DIR"
+(cd ../antt && rustup target add x86_64-unknown-linux-musl)
+
+# These settings persist for this Linux account.
+test ! -e ~/.cargo/config.toml && test ! -e ~/.bazelrc || exit 1
+cat > ~/.cargo/config.toml <<'EOF'
+[build]
+jobs = 1
+[profile.release]
+lto = false
+codegen-units = 128
+opt-level = 1
+EOF
+cat > ~/.bazelrc <<'EOF'
+startup --host_jvm_args=-Xmx768m
+build --jobs=1
+build --local_resources=cpu=1
+EOF
+swapfile=$(sudo mktemp /var/tmp/rattle.XXXXXXXX)
+sudo fallocate -l 30G "$swapfile"
+sudo mkswap "$swapfile"
+sudo swapon "$swapfile"
+trap 'sudo swapoff "$swapfile" && sudo rm -- "$swapfile"' EXIT
+taskset -c 0 ./bootstrap.sh 2>&1 | tee ../../bootstrap.log
+cd ../../rattle-testkit
+taskset -c 0 python3 -m unittest -v 2>&1 | tee ../tests.log
+(cd "$RATTLE_DIR" && bazel shutdown)
+sudo swapoff "$swapfile" && sudo rm -- "$swapfile"
+trap - EXIT
+```
+
+Check that all eight lines end in `ok`, including `test_live_rattle_stack`.
+The final stack log is under
+`$RATTLE_DIR/bazel-testlogs/tests/runner/stack/stack_test/test.log`.
