@@ -18,6 +18,8 @@ def main():
 
     passed = 0
     for i in range(args.runs):
+        if not args.demo:
+            print(f"Starting run {i + 1}/{args.runs}", flush=True)
         try:
             status = i % 2 if args.demo else subprocess.run(cmd).returncode
         except OSError as exc:
