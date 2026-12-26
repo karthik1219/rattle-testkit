@@ -50,6 +50,47 @@ python3 testkit.py --runs 10 --fail-fast --include-timings --json-report investi
 - `--fail-fast` exits 1 after the first failed attempt. If the second attempt fails after one pass, the summary is `MIXED: 1/2 passed`. The report records `requested_runs: 10` and only the two completed attempts. Omit this flag to see whether later runs recover.
 - `--include-timings` requires `--json-report` and adds `seconds` to each attempt, including failures. Both options work with custom commands too. Neither applies to the demo.
 
+
+## Windows and WSL2 paths
+
+Keep two cases apart:
+
+- **Python only:** the demo and the unit tests that do not need Bazel can run on Windows with `py`, for example `py testkit.py --demo`.
+- **Live Rattle test:** run everything inside Ubuntu under WSL2, with the Linux `python3` and the Linux `bazel` executable. Do not pass a Linux path such as `/home/you/rattle-check/rattle/rattle` to Windows Python, and do not check Rattle out on a Windows filesystem such as `C:\Users\you\rattle`. Windows cannot check out AnTT's `con.rs` file, so clone under your Linux home directory.
+
+From PowerShell or Windows Terminal, enter Ubuntu and go to the folder that holds both checkouts:
+
+```powershell
+wsl -d Ubuntu
+```
+
+```bash
+cd ~/rattle-check
+pwd
+test -f rattle/rattle/MODULE.bazel && echo "inner workspace found"
+export RATTLE_DIR="$PWD/rattle/rattle"
+```
+
+`RATTLE_DIR` must point at the inner `rattle/` folder, the one containing `MODULE.bazel` and `tests/runner/stack/BUILD.bazel`, not at the outer checkout folder. If a path contains spaces, quote it every time you use it:
+
+```bash
+cd "$HOME/My Projects/rattle-check"
+export RATTLE_DIR="$PWD/rattle/rattle"
+python3 testkit.py --runs 2 --rattle-dir "$RATTLE_DIR" --rattle-target //tests/runner/stack:stack_test
+```
+
+### Safe diagnostics
+
+Run these inside Ubuntu. They only print information and change nothing:
+
+| Problem | Check | What to do |
+| --- | --- | --- |
+| Missing compiler | `command -v cc; command -v gcc; cc --version` | If nothing prints, install the build tools with `sudo apt-get update && sudo apt-get install -y build-essential`, then run the check again. |
+| Wrong directory | `pwd; ls MODULE.bazel tests/runner/stack/BUILD.bazel` | If `ls` cannot find those files, you are not in the inner workspace. Go to the folder with both checkouts and set `RATTLE_DIR="$PWD/rattle/rattle"` as above. |
+| Missing executable | `command -v python3; command -v bazel; python3 --version; bazel --version` | If `python3` is missing, install it with `sudo apt-get install -y python3`. If `bazel` is missing, follow the Bazelisk install in "Reproduce the source build and suite" above, then open a new Ubuntu shell and check again. |
+
+If `command -v bazel` prints a path under `/mnt/c/`, you are picking up a Windows executable. Install the Linux Bazel inside Ubuntu so the live test uses that one instead.
+
 ### Share a failure report
 
 Add `--json-report FILE` before the command separator to any run. Pick a new file in an existing directory. Relative paths use the folder where you started Testkit. A completed run saves its summary even if a test failed. For example, a command that failed on the second attempt could produce:
