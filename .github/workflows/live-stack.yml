@@ -1,0 +1,64 @@
+name: Live Rattle stack verification
+on:
+  push:
+    branches: [verification/live-stack-pr40]
+    paths: [.github/workflows/live-stack.yml]
+permissions:
+  contents: read
+jobs:
+  stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      CARGO_BUILD_JOBS: '2'
+      JOBS: '2'
+      RAYON_NUM_THREADS: '2'
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '128'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: be99ad92fed06a5f2c98c161a9ed8faf99f95fb7
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: anthropics/rattle
+          ref: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+          path: upstream
+          persist-credentials: false
+      - name: Prepare isolated Ubuntu runner
+        run: |
+          grep -qw avx2 /proc/cpuinfo
+          free -h
+          df -h .
+          mkdir evidence
+          git rev-parse HEAD > evidence/testkit.txt
+          git -C upstream rev-parse HEAD > evidence/rattle.txt
+          (cd upstream/antt && rustup target add x86_64-unknown-linux-musl)
+          echo "RATTLE_DIR=$PWD/upstream/rattle" >> "$GITHUB_ENV"
+          printf 'startup --host_jvm_args=-Xmx1024m\nbuild --jobs=2\n' >> "$HOME/.bazelrc"
+          available=$(df -BG --output=avail /mnt | tail -1 | tr -dc '0-9')
+          if (( available >= 30 )); then
+            swap=$(sudo mktemp /mnt/live-stack.XXXXXXXX)
+            sudo fallocate -l 16G "$swap"
+            sudo mkswap "$swap"
+            sudo swapon "$swap"
+          fi
+      - name: Bootstrap Rattle and compare stages four and five
+        working-directory: upstream/rattle
+        run: |
+          set -eo pipefail
+          ./bootstrap.sh 2>&1 | tee ../../evidence/bootstrap.log
+          sha256sum build/rattle > ../../evidence/compiler.sha256
+      - name: Run strict Testkit suite with live stack target twice
+        run: |
+          set -eo pipefail
+          python3 verify_live.py 2>&1 | tee evidence/suite.log
+          cp "$RATTLE_DIR/bazel-testlogs/tests/runner/stack/stack_test/test.log" evidence/stack.log
+          grep -E '^[1-9][0-9]* passed, 0 failed' evidence/stack.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: live-stack-logs
+          path: evidence/
+          retention-days: 14
