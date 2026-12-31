@@ -127,10 +127,19 @@ python3 testkit.py --demo --json-report demo.json
 python3 dashboard.py demo.json -o demo.html
 ```
 
-Open `demo.html` and select **Failures only**. Attempt 2 failed and attempt 3
-passed. The dashboard shows when the first failure occurred, when a later
-attempt passed and how many failures occurred in a row. No compiler is needed
-for this simulation. Both commands require fresh output filenames.
+Both commands require fresh output filenames. No compiler is needed.
+
+Open `demo.html` and try the filter using only the keyboard:
+
+1. Check that the table shows all three attempts. Press **Tab** until you see
+   a focus outline around the **Failures only** checkbox.
+2. Press **Space**. The checkbox should be checked and only attempt 2
+   (Fail, exit 1) should remain visible.
+3. Press **Space** again. The checkbox should clear and all three rows should
+   return in order: 1 (Pass), 2 (Fail), 3 (Pass).
+
+The dashboard also shows when the first failure occurred, when a later
+attempt passed and how many failures occurred in a row.
 
 | Your setup | What you can do |
 | --- | --- |
