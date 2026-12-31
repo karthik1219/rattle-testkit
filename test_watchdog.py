@@ -45,6 +45,15 @@ class Watchdog(unittest.TestCase):
         self.state.record(b"fail 0", 1)
         self.assertEqual(self.verdict(0), "worker_failure")
 
+    def test_failure_while_waiting_clears_edge(self):
+        self.state.record(b"wait 0 1", .2)
+        self.state.record(b"fail 0", .3)
+        self.assertEqual(self.state.waiting, {})
+        self.assertEqual(self.verdict(), "worker_failure")
+        for raw in (b"progress 0 2", b"resume 0", b"done 0", b"fail 0"):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                self.state.record(raw, .4)
+
     def test_clean_exit_requires_two_completions(self):
         self.assertEqual(self.verdict(0), "incomplete")
         self.state.record(b"done 1", 1)
