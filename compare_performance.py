@@ -36,7 +36,7 @@ def compare(before, after, *, metric="median_s", threshold=10.0, minimum=10, max
         change = 100 * (b[metric] - a[metric]) / a[metric]
         slowdown = -change if metric == "units_per_second" else change
         if not reasons:
-            exceeds = slowdown > threshold and not math.isclose(slowdown, threshold, abs_tol=1e-10)
+            exceeds = slowdown > threshold and not math.isclose(slowdown, threshold, rel_tol=0, abs_tol=1e-10)
             result = "regression" if exceeds else "within budget"
     return {"metric": metric, "threshold_percent": threshold, "minimum": minimum, "max_cv": max_cv,
             "baseline": a[metric], "candidate": b[metric], "change_percent": change,

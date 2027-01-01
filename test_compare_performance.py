@@ -25,6 +25,13 @@ class Comparisons(unittest.TestCase):
         self.assertEqual((slow["change_percent"], slow["result"]), (-20, "regression"))
         self.assertEqual(compare(sample(125), sample())["result"], "within budget")
 
+    def test_gate_detects_one_nanosecond_over_budget(self):
+        baseline = sample(20000)
+        boundary = sample(22000)
+        slower = assemble(plan(runs=10), [row(100)], [row(22000000001)] * 10)
+        self.assertEqual(compare(baseline, boundary)["result"], "within budget")
+        self.assertEqual(compare(baseline, slower)["result"], "regression")
+
     def test_low_count_percentiles_and_noise(self):
         self.assertEqual(compare(sample(runs=2), sample(200, 2))["result"], "inconclusive")
         self.assertIsNone(compare(sample(), sample(), metric="p95_s")["change_percent"])
