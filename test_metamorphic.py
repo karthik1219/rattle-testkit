@@ -71,6 +71,27 @@ class RelationTests(unittest.TestCase):
             return ("a",) if pair[0] >= 2 else ("b",)
         self.assertEqual(lab.reduce_failure((5, 3), check, ("a",))[0], (2, 0))
 
+    def test_two_broken_relations_stay_together(self):
+        """A pair that breaks only one of two relations is smaller, but another failure."""
+        both = ("first", "second")
+        seen = {}
+
+        def check(pair):
+            broken = []
+            if pair[0] >= 2:
+                broken.append("first")
+            if pair[1] >= 3:
+                broken.append("second")
+            seen[pair] = tuple(broken)
+            return seen[pair]
+
+        reduced, trials = lab.reduce_failure((5, 6), check, both)
+        self.assertEqual(reduced, (2, 3))
+        self.assertGreater(trials, 0)
+        self.assertEqual(seen[(0, 6)], ("second",))
+        self.assertEqual(seen[(2, 0)], ("first",))
+        self.assertEqual(check(reduced), both)
+
     def test_revisit_coordinates(self):
         def check(pair):
             return ("a",) if pair[0] >= pair[1] else ()
