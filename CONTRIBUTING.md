@@ -76,14 +76,17 @@ python3 recipe.py new practice.md --evidence recorded
 python3 recipe.py check practice.md
 ```
 
-Open `history.html` and find the case that failed twice in the middle. The first check returns 1 because the draft still contains prompts. Replace the title and prompts in `practice.md`. Explain one control that stayed healthy, which case changed, how it recovered and what this recording cannot establish. Keep the evidence line and five headings. Run the check again, then compare your explanation with the [worked solution](examples/stack-history/recipe.md).
+Open `history.html` and find the case that failed twice in the middle. Compare these checks before editing the draft. For the last row, use a filename that does not exist.
 
-```sh
-python3 recipe.py check practice.md
-python3 recipe.py check examples/stack-history/recipe.md
-```
+| Command | Exit code | What to do next |
+| --- | --- | --- |
+| `python3 recipe.py check practice.md` | 1 | The new draft still contains prompts. Replace the example title with a testing question and fill in the sections. |
+| `python3 recipe.py check examples/stack-history/recipe.md` | 0 | The outline is complete. Compare the [worked solution](examples/stack-history/recipe.md) with the recorded results. |
+| `python3 recipe.py check missing-draft.md` | 2 | The checker could not open the file. Check the spelling and working directory, then retry with the path to your draft. |
 
-Both completed outlines should return 0. Unreadable or oversized drafts and occupied output filenames return 2. The optional checker accepts UTF-8 files up to 64 KiB. It checks headings, evidence labels and remaining prompts. It never runs your commands or verifies the claims. Read every line for privacy and accuracy.
+In `practice.md`, explain one control that stayed healthy, which case changed, how it recovered and what this recording cannot establish. Keep the evidence line and five headings. Run the first check again and expect 0.
+
+The checker accepts readable UTF-8 files up to 64 KiB. Invalid encoding, oversized drafts and an occupied output filename for `new` also return 2. It checks headings, evidence labels and remaining prompts. It never runs your commands or verifies the claims. Read every line for privacy and accuracy.
 
 For a new example choose `--evidence recorded`, `synthetic`, `"upstream fixture"`, `source-reviewed` or `live`. Keep the evidence label honest. Bring an original, reviewed example to [Show and tell](https://github.com/karthik1219/rattle-testkit/discussions/categories/show-and-tell) or follow the [recipe contribution instructions](#contribute-a-testing-recipe).
 
