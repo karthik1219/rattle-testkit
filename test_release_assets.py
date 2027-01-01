@@ -67,5 +67,18 @@ class ReleaseAssets(unittest.TestCase):
         manifest.write_bytes(b"x" * manifest.stat().st_size)
         self.assertEqual(self.invoke("--verify"), 2)
 
+    def test_same_size_exercise_change_is_rejected(self):
+        self.assertEqual(self.invoke("--output"), 0)
+        self.assertEqual(self.invoke("--verify"), 0)
+        exercise = self.folder / ("rattle-testkit-" + release.version() + "-exercise.html")
+        original = exercise.read_bytes()
+        changed = bytearray(original)
+        changed[0] ^= 1
+        exercise.write_bytes(changed)
+        self.assertEqual(exercise.stat().st_size, len(original))
+        self.assertEqual(self.invoke("--verify"), 2)
+        exercise.write_bytes(original)
+        self.assertEqual(self.invoke("--verify"), 0)
+
     def test_absent_download(self):
         self.assertEqual(self.invoke("--verify"), 2)
