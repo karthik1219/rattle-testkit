@@ -18,9 +18,10 @@ class CompatibilityTests(unittest.TestCase):
         self.sample = self.observe()
         self.path = self.root / "sample.json"
 
-    def observe(self, version="bazel 9.3.1", help_text="  mir ROOT\n  theorem ROOT"):
+    def observe(self, version="bazel 9.3.1", help_text="  mir ROOT\n  theorem ROOT",
+                machine="AMD64"):
         with patch.object(kit, "probe", side_effect=[help_text, version]), \
-                patch("platform.machine", return_value="AMD64"), \
+                patch("platform.machine", return_value=machine), \
                 patch("platform.system", return_value="Linux"):
             return kit.observe(self.root, "a"*40, "//a:b", "rt", "proved", "default")
 
@@ -55,6 +56,20 @@ class CompatibilityTests(unittest.TestCase):
         self.assertNotIn("private", json.dumps(self.observe("bazel 0.1.0 private", "  mir private")))
         self.assertEqual(self.sample["steps"], ["mir", "theorem"])
         self.assertEqual(self.sample["arch"], "x86_64")
+
+    def test_unknown_cpu_is_missing_evidence(self):
+        unknown = self.observe(machine="UNSUPPORTED-MOCK-CPU")
+        self.assertIsNone(unknown["arch"])
+        kit.save_report(self.path, unknown)
+        raw = self.path.read_text(encoding="utf-8")
+        self.assertIsNone(json.loads(raw)["arch"])
+        self.assertNotIn("unsupported-mock-cpu", raw.lower())
+        for before, after in ((unknown, unknown), (self.sample, unknown),
+                              (unknown, self.sample)):
+            self.assertEqual(kit.compare(before, after),
+                             dict(status="inconclusive", missing=["arch"], changed=[]))
+        self.assertEqual(self.sample["arch"], "x86_64")
+        self.assertEqual(kit.compare(self.sample, self.sample)["status"], "match")
 
     def test_reject_public_field_injection(self):
         for key, value in (("target", "//../secret:a"), ("revision", 12),
