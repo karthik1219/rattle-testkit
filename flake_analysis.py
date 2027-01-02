@@ -72,8 +72,13 @@ def main(argv=None):
     parser.add_argument("--json", type=Path, help="new analysis file")
     args = parser.parse_args(argv)
     try:
-        if len(set(p.resolve() for p in args.reports)) != len(args.reports):
-            parser.error("list each report only once")
+        seen = set()
+        for path in args.reports:
+            info = path.stat()
+            key = (info.st_dev, info.st_ino) if info.st_ino else path.resolve()
+            if key in seen:
+                parser.error("list each report only once")
+            seen.add(key)
         data = analyze(args.reports)
         if args.json:
             publish_text(args.json, json.dumps(data, indent=2) + "\n")
