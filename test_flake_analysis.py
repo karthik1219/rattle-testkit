@@ -2,6 +2,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -48,6 +49,18 @@ class FlakeAnalysis(unittest.TestCase):
         self.assertEqual(result["excluded_replays"], 2)
         self.assertEqual([g["overall"]["signal"] for g in result["groups"]],
                          ["all passed", "all unsuccessful", "all passed"])
+
+    def test_hard_link_does_not_repeat_a_seed_observation(self):
+        report = self.save("first", [3], case_id="job", requested_runs=3, seed_mode="sequence",
+                           runs=[dict(run=1, exit_code=3, seed=7)])
+        alias = self.root / "latest"
+        os.link(report, alias)
+
+        message = io.StringIO()
+        with redirect_stderr(message), self.assertRaises(SystemExit) as error:
+            analysis.main([str(report), str(alias)])
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn("list each report only once", message.getvalue())
 
     def test_same_seed_can_recover_across_plans(self):
         a = self.save("a", [3], case_id="job", requested_runs=3, seed_mode="sequence",
